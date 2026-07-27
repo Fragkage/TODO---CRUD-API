@@ -1,0 +1,5 @@
+# Test homepage
+//GET http://localhost:8000
+
+#ENDPOINTS
+GET http://localhost:8000/health
