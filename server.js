@@ -54,7 +54,32 @@ app.post('/tasks', (req, res) => {
   const newTask = { id: newId, title, done: false };
   tasks.push(newTask);
 
-  res.status(201).json(newTask);Math.max()
+  res.status(201).json(newTask);
 })
+
+app.put('/tasks/:id', (req,res) => {
+  let id = parseInt(req.params.id)
+  const task = tasks.find(t => t.id === id)
+
+  if (!task){
+    return res.status(404).json({error: `Task ${id} not found.`} )
+  }
+
+  const { title, done } = req.body
+  if (title === undefined && done === undefined) {
+    return res.status(400).json({error: 'Provide title and/or done'}
+    )
+  }
+
+  if (title !== undefined) {
+    task.title = title;
+  }
+
+  if (done !== undefined) {
+    task.done = done;
+  }
+  res.json(task)
+})
+
 
 app.listen(PORT, () => console.log(`Listening on port ${PORT}`)) 
