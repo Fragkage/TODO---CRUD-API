@@ -1,6 +1,7 @@
 import express from 'express'
 const PORT = 8000
 const app = express()
+app.use(express.json())
 
 const data = {
     name: "Task API",
@@ -39,7 +40,21 @@ app.get('/tasks/:id', (req, res) => {
   if (!task) {
     return res.status(404).json({error : `Task ${id} not found`})
   }
-
   res.json(task);
 })
+
+app.post('/tasks', (req, res) => {
+  const { title } = req.body
+
+  if (!title) {
+    return res.status(400).json({ Error: "Title is required!"})
+  }
+
+  const newId = Math.max(...tasks.map(t => t.id)) + 1;
+  const newTask = { id: newId, title, done: false };
+  tasks.push(newTask);
+
+  res.status(201).json(newTask);Math.max()
+})
+
 app.listen(PORT, () => console.log(`Listening on port ${PORT}`)) 
