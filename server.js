@@ -81,5 +81,16 @@ app.put('/tasks/:id', (req,res) => {
   res.json(task)
 })
 
+app.delete('/tasks/:id', (req, res) => {
+  let id = parseInt(req.params.id)
+  const task = tasks.find(t => t.id === id);
+
+if (!task) {
+  return res.status(404).json({ error: `Task ${id} not found.` });
+}
+  
+tasks = tasks.filter(t => t.id !== id)
+res.status(204).end();
+})
 
 app.listen(PORT, () => console.log(`Listening on port ${PORT}`)) 
