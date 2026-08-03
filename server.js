@@ -3,6 +3,11 @@ const PORT = 8000
 const app = express()
 app.use(express.json())
 
+import swaggerUi from 'swagger-ui-express';
+import { readFileSync } from 'fs';
+
+const openapiSpec = JSON.parse(readFileSync('./openapi.json', 'utf-8'));
+
 const data = {
     name: "Task API",
     version: "1.0",
@@ -92,5 +97,7 @@ if (!task) {
 tasks = tasks.filter(t => t.id !== id)
 res.status(204).end();
 })
+
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
 
 app.listen(PORT, () => console.log(`Listening on port ${PORT}`)) 
