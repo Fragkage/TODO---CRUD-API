@@ -1,6 +1,8 @@
 // POST /tasks/classify: free-text to-do in, { category, priority, confidence, reason } out.
 import { Router } from 'express';
 import { ClassifyInput, ClassifyOutput, describeIssues } from '../llm/schema.js';
+import { buildMessages } from '../llm/prompt.js';
+import { complete } from '../llm/client.js';
 
 export const classifyRouter = Router();
 
@@ -25,5 +27,8 @@ classifyRouter.post('/tasks/classify', async (req, res) => {
     return res.json(STUB_ANSWER);
   }
 
-  return res.status(501).json({ error: 'Model not wired up yet (Stage 2). Set LLM_STUB=1.' });
+  // Stage 2: call the model with the versioned prompt and (for now) return what it said.
+  const raw = await complete(buildMessages(input.data.text));
+  res.set('X-Classifier-Source', 'model');
+  return res.json({ raw });
 });
