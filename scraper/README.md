@@ -100,7 +100,28 @@ Every page is handled on its own. `npm run scrape:broken` adds a made-up URL (`.
 
 ## Proof: a real run report
 
-<!-- RUN_REPORT -->
+This is `output/run-report.json` from my clean rerun (`npm run scrape`). Every page came from the cache, so the site wasn't contacted at all. I ran `npm run scrape:broken` just before it, and that run fetched the pages and skipped the made-up URL with a 404.
+
+```json
+{
+  "started_at": "2026-12-09T12:11:43.323Z",
+  "finished_at": "2026-12-09T12:11:43.797Z",
+  "duration_ms": 474,
+  "broken_url_test": false,
+  "catalogue_pages": 3,
+  "discovered_urls": 60,
+  "unique_urls": 60,
+  "pages_fetched": 0,
+  "cache_hits": 63,
+  "detail_pages_parsed": 60,
+  "valid_records": 60,
+  "invalid_records": 0,
+  "failed_pages": 0,
+  "failures": []
+}
+```
+
+The numbers: 3 catalogue pages, 60 unique books, 60 valid records, 0 invalid, 0 failed, and **0 requests to the site** on a rerun (63 cache hits, under half a second).
 
 ## Why no browser was needed
 
