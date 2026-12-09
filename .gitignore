@@ -1,3 +1,7 @@
 node_modules/
 .env
 *.log
+
+# SQLite database is created automatically on first run
+tasks.db
+tasks.db-*
