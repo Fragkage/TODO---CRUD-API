@@ -13,9 +13,13 @@
   "dependencies": {
     "express": "^5.2.1",
     "swagger-ui-express": "^5.0.1",
-    "better-sqlite3": "^12.4.1"
+    "dotenv": "^17.2.3",
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "^12.4.1"
   }
 }

@@ -1,0 +1,31 @@
+# `docker compose up --build` starts the whole stack: Postgres + the API.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    env_file: .env                      # POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB
+    ports:
+      - "5432:5432"                     # so DB tools on your machine can connect too
+    volumes:
+      - pgdata:/var/lib/postgresql/data # named volume: data survives container restarts
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Inside Docker the database host is the service name "db", not localhost.
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

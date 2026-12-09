@@ -4,26 +4,86 @@ A CRUD API for managing a to-do list, built with **Node.js**, **Express** and **
 
 - **A1 (Week 2):** CRUD endpoints with an in-memory array.
 - **A2 (Week 3):** the in-memory array is replaced by a real **SQLite** database. The endpoints, request bodies and responses are exactly the same as in A1. Only the storage layer changed, and tasks now survive a server restart.
+- **A3 (Week 3):** the API and **PostgreSQL** run together in **Docker**. One command, `docker compose up`, starts the whole stack. A Postgres repository replaced the SQLite one without changing the routes.
 
 ---
 
-## How to install & run
+## How to run: the whole stack in Docker (A3)
+
+Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ```bash
-# 1. Clone the repo
 git clone https://github.com/Fragkage/TODO---CRUD-API.git
 cd TODO---CRUD-API
 
-# 2. Install dependencies
-npm install
+cp .env.example .env        # then edit .env and set your own POSTGRES_PASSWORD
+docker compose up --build   # starts Postgres + the API
+```
 
-# 3. Start the server
+- API: **http://localhost:8000** · Swagger docs: **http://localhost:8000/docs**
+- `GET /health` returns `{"status":"ok","storage":"postgres"}`, which confirms the stack is using Postgres.
+- Stop it with `Ctrl+C` or `docker compose down`. Your data stays in the `pgdata` volume. Only `docker compose down -v` deletes it.
+
+## How to run: without Docker (A2, SQLite)
+
+```bash
+npm install
 npm start          # or: npm run dev  (auto-restarts with nodemon)
 ```
 
-The server starts on **http://localhost:8000**. Interactive docs are at **http://localhost:8000/docs**.
+If there's no `DATABASE_URL` in your `.env` (or no `.env` at all), the app uses the SQLite file `tasks.db`. On the first run it creates the file and the `tasks` table and inserts three example tasks. Later runs reuse the same file and never insert the examples again.
 
-On the first run the app creates `tasks.db`, creates the `tasks` table, and inserts three example tasks. Later runs reuse the same file and never insert the examples again.
+---
+
+## A3: Containerized stack with Postgres
+
+### What's in the stack
+
+| File | Purpose |
+|------|---------|
+| `docker-compose.yml` | Two services: `db` (Postgres 16 with a named volume `pgdata`) and `app` (this API). `app` waits for the database's health check before starting. |
+| `Dockerfile` | Builds the API image (`node:22-slim`, production dependencies only). |
+| `.env.example` | Template for the database credentials. Copy it to `.env`, which is **gitignored**, so real passwords never get committed. |
+| `sql/init.sql` | Creates the `tasks` table and seeds three example tasks **only if the table is empty**. The app runs it on every start, and it's safe to repeat. |
+| `repositories/postgresTaskRepository.js` | The Postgres repository. It uses the `pg` connection pool and parameterised queries (`$1`, `$2`, ...). |
+
+### Configuration via `.env`
+
+The connection string comes from the environment, never from code:
+
+```
+POSTGRES_USER=taskapi
+POSTGRES_PASSWORD=...
+POSTGRES_DB=tasks
+DATABASE_URL=postgres://taskapi:...@localhost:5432/tasks
+```
+
+Inside Docker Compose, `DATABASE_URL` is built from the same variables but points at the service name `db` instead of `localhost`.
+
+### Swapping storage: what changed and what didn't (honestly)
+
+`db.js` is the only file that decides where tasks live. If `DATABASE_URL` is set, it loads the Postgres repository. Otherwise it loads the SQLite one. Both repositories expose the same methods (`getAllTasks`, `getTask`, `createTask`, `updateTask`, `deleteTask`, `getStats`) and return the same shapes.
+
+- **Routes and responses: unchanged.** The A3 commit that adds Postgres and Docker doesn't touch `server.js` at all.
+- **One honest caveat:** in A2 the SQLite calls were synchronous, but Postgres is a network database, so its calls are async. In a separate prep commit (*"A3 prep: move storage behind an async repository interface"*), I made the repository interface async and added `await` in the route handlers. That was a one-time refactor of the interface. After it, switching databases needs no route changes. You can see this with `git log --stat`.
+- `SERIAL`/`BOOLEAN` replace SQLite's `AUTOINCREMENT`/`0-1` integers, and `ILIKE` replaces `LIKE` for case-insensitive search. Those details stay inside the repository.
+
+### Persistence check (how I verified it)
+
+1. `docker compose up --build` and confirm `GET /health` reports `"storage":"postgres"`.
+2. Create two tasks:
+   ```bash
+   curl -X POST http://localhost:8000/tasks -H "Content-Type: application/json" -d '{"title":"Survive a restart"}'
+   curl -X POST http://localhost:8000/tasks -H "Content-Type: application/json" -d '{"title":"Still here after compose down"}'
+   ```
+3. Restart only the app container: `docker compose restart app` → `GET /tasks` still shows both tasks.
+4. Stop and remove **both containers**: `docker compose down` (the volume is kept), then `docker compose up` again → `GET /tasks` still shows both tasks, and the three example tasks were **not** inserted again.
+5. To double-check at the database level:
+   ```bash
+   docker compose exec db psql -U taskapi -d tasks -c "SELECT * FROM tasks;"
+   ```
+
+![Tasks still present after docker compose down / up](docs/persistence-check.png)
 
 ---
 
@@ -45,10 +105,13 @@ In **`tasks.db` in the project root** (next to `server.js`). It's created automa
 | File | Responsibility |
 |------|----------------|
 | `server.js` | Express routes, validation and HTTP status codes (the **API layer**) |
-| `db.js` | Opening the database, creating the table, seeding, and every SQL query (the **data layer**) |
+| `db.js` | Chooses the storage (Postgres if `DATABASE_URL` is set, otherwise SQLite) |
+| `repositories/sqliteTaskRepository.js` | SQLite table creation, seeding and queries (A2) |
+| `repositories/postgresTaskRepository.js` | Postgres queries (A3) |
+| `sql/init.sql` | Postgres schema + first-run seed |
 | `openapi.json` | OpenAPI spec that powers Swagger UI |
 
-Because all SQL lives in `db.js`, the routes don't know or care where the data is stored. Moving to PostgreSQL later only means rewriting `db.js`.
+Because all SQL lives in the repositories, the routes don't know or care where the data is stored.
 
 ### Table schema
 
@@ -136,11 +199,14 @@ DELETE FROM tasks WHERE done = 1;
 ## Tech stack
 
 - **Node.js** + **Express 5**: server & routing
-- **SQLite** via **better-sqlite3**: storage
+- **PostgreSQL 16** via **pg**: storage in Docker (A3)
+- **SQLite** via **better-sqlite3**: local storage without Docker (A2)
+- **Docker** + **Docker Compose**: one-command stack
+- **dotenv**: loads `.env`
 - **swagger-ui-express**: interactive API docs from `openapi.json`
 
 ---
 
 ## AI assistance
 
-In line with the FlyRank honest-work policy: the SQLite migration in this assignment (`db.js`, the route changes in `server.js`, and this README) was written with help from **Claude (Anthropic)**. I reviewed the code, ran it locally, and checked every endpoint and the restart behaviour myself.
+In line with the FlyRank honest-work policy: the SQLite migration (A2) and the Postgres + Docker setup (A3), including the repositories, `db.js`, the route changes in `server.js`, the Docker files and this README, were written with help from **Claude (Anthropic)**. I reviewed the code, ran it locally, and checked every endpoint, the restart behaviour and the Docker persistence check myself.

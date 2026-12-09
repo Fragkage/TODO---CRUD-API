@@ -1,10 +1,19 @@
 // Picks the storage implementation. This is the ONLY place that decides where tasks live.
 // server.js just calls these functions and never knows (or cares) which database is behind them.
 //
+//   DATABASE_URL set   -> Postgres repository   (A3, Docker)
+//   DATABASE_URL unset -> SQLite repository     (A2, tasks.db file)
 
+import 'dotenv/config';
 import { createSqliteTaskRepository } from './repositories/sqliteTaskRepository.js';
 
-const repo = await createSqliteTaskRepository(process.env.DB_FILE || 'tasks.db');
+let repo;
+if (process.env.DATABASE_URL) {
+  const { createPostgresTaskRepository } = await import('./repositories/postgresTaskRepository.js');
+  repo = await createPostgresTaskRepository(process.env.DATABASE_URL);
+} else {
+  repo = await createSqliteTaskRepository(process.env.DB_FILE || 'tasks.db');
+}
 
 console.log(`Storage: ${repo.name}`);
 
