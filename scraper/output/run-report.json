@@ -1,0 +1,16 @@
+{
+  "started_at": "2026-12-09T12:11:43.323Z",
+  "finished_at": "2026-12-09T12:11:43.797Z",
+  "duration_ms": 474,
+  "broken_url_test": false,
+  "catalogue_pages": 3,
+  "discovered_urls": 60,
+  "unique_urls": 60,
+  "pages_fetched": 0,
+  "cache_hits": 63,
+  "detail_pages_parsed": 60,
+  "valid_records": 60,
+  "invalid_records": 0,
+  "failed_pages": 0,
+  "failures": []
+}
