@@ -83,10 +83,9 @@ Inside Docker Compose, `DATABASE_URL` is built from the same variables but point
    docker compose exec db psql -U taskapi -d tasks -c "SELECT * FROM tasks;"
    ```
 
-<!-- TODO before submitting: run the steps above, save a screenshot of GET /tasks (or the psql output)
-     after `docker compose down` + `up` as docs/persistence-check.png, then uncomment the line below.
-![Tasks still present after docker compose down / up](docs/persistence-check.png)
--->
+![docker compose restart app, then down, then up: Postgres reuses the existing data and the app reconnects](docs/persistence-check.png)
+
+The screenshot shows the run: `docker compose restart app`, then `docker compose down` (both containers and the network removed), then `docker compose up`. On the second start Postgres prints *"Database directory appears to contain a database; Skipping initialization"*. That means it reused the `pgdata` volume instead of creating a new database. The app then logs `Storage: postgres`.
 
 ---
 
