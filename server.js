@@ -1,11 +1,13 @@
 import express from 'express'
 import swaggerUi from 'swagger-ui-express';
 import { readFileSync } from 'fs';
+import { classifyRouter } from './src/routes/classify.js';
 import { getAllTasks, getTask, createTask, updateTask, deleteTask, getStats, storageName, closeStorage } from './db.js';
 
 const PORT = process.env.PORT || 8000
 const app = express()
 app.use(express.json())
+app.use(classifyRouter) // A17: POST /tasks/classify (LLM-backed)
 
 const openapiSpec = JSON.parse(readFileSync('./openapi.json', 'utf-8'));
 

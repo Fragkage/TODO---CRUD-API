@@ -42,6 +42,22 @@ If there's no `DATABASE_URL` in your `.env` (or no `.env` at all), the app uses 
 
 See [`JOB-CARD.md`](JOB-CARD.md) for what the endpoint does and what it must never do.
 
+### Try it
+
+Valid request:
+
+```bash
+curl -s -X POST http://localhost:8000/tasks/classify -H "Content-Type: application/json" -d '{"text":"Pay the electricity bill before Friday"}'
+```
+
+Deliberately broken request (missing `text`): returns `400` naming the field, and no model is called:
+
+```bash
+curl -s -X POST http://localhost:8000/tasks/classify -H "Content-Type: application/json" -d '{"txt":"oops"}'
+```
+
+Set `LLM_STUB=1` to get a fixed, schema-valid answer without calling any model (for development).
+
 ---
 
 ## A3: Containerized stack with Postgres
