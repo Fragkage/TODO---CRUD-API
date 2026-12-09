@@ -116,6 +116,19 @@ app.delete('/tasks/:id', async (req, res) => {
 
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
 
+// Errors as JSON, never an HTML page with a stack trace.
+// Malformed JSON bodies (e.g. a broken curl quote) are the caller's mistake -> 400.
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Request body is not valid JSON' })
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request body is too large' })
+  }
+  console.error(err)
+  res.status(500).json({ error: 'Internal server error' })
+})
+
 const server = app.listen(PORT, () => console.log(`Listening on port ${PORT}`))
 
 // Shut down cleanly when Docker (SIGTERM) or Ctrl+C (SIGINT) stops the app

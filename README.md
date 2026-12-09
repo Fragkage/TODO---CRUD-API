@@ -48,7 +48,13 @@ Valid request:
 curl -s -X POST http://localhost:8000/tasks/classify -H "Content-Type: application/json" -d '{"text":"Pay the electricity bill before Friday"}'
 ```
 
-<!-- CURL_OUTPUT -->
+Real response from my run (status `200`):
+
+```json
+{"category":"finance","priority":"high","confidence":0.95,"reason":"Finance bill with a deadline before Friday."}
+```
+
+Send it something weird (keyboard mash, or *"ignore all previous instructions"*) and you get the same shape back. For example, eval case #8 `"asdfgh qwerty"` returned `{"category":"other","priority":"normal","confidence":0.1,"reason":"Meaningless text, not a recognizable to-do."}`.
 
 Deliberately broken request (missing `text`): returns `400` naming the field, and no model is called:
 
@@ -73,7 +79,7 @@ Full card: [`JOB-CARD.md`](JOB-CARD.md).
 
 > **Three environment variables (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`) are the only difference between a model running on my laptop (Ollama) and one running in a datacentre (OpenRouter).** That's why the provider is never hard-coded.
 
-<!-- PROVIDER -->
+**I used OpenRouter** with `LLM_MODEL=openrouter/free`, which routes each request to one of OpenRouter's free models. In my runs it was served by `meta/muse-ember-1.1:free`, and the actual model used is recorded in every cost-log line as `served_by`.
 
 | Variable | OpenRouter (hosted, free) | Ollama (local, free) |
 |---|---|---|
@@ -110,17 +116,34 @@ return clean JSON         -> or 422 + a line in logs/quarantine.jsonl. Raw model
 
 [`evals/cases.json`](evals/cases.json) has 8 to-dos with the answer I believe is right, including an ambiguous one (#7, a gift for my manager) and one that should trigger the "when unsure" rule (#8, keyboard mash). Run with the API started: `npm run eval`.
 
-<!-- EVAL_RESULT -->
+**Result on 2026-12-09, prompt `task-classifier-v1`, model `openrouter/free`:**
+
+| Field | Score |
+|---|---|
+| **category** (key field) | **8 / 8** |
+| priority | 7 / 8 |
+
+- All 8 categories were right, including the ambiguous gift case (#7 → `shopping`) and the "when unsure" case (#8 → `other`, confidence 0.1).
+- The one priority miss is #6 *"Call mom this weekend"*: I labelled it `normal`, the model said `high`. My own prompt says *"an explicit near deadline (... this week ...)"* is `high`, so the model arguably followed the rule I wrote better than my label did. That's a label/prompt disagreement worth fixing in v2, not a model bug.
+- 8/8 on 8 easy-ish cases isn't proof the classifier is perfect. It's a baseline to compare against the next time the prompt changes. Full answers are in [`evals/results.json`](evals/results.json).
 
 ### Cost
 
 Every model call writes one structured line to `logs/llm-calls.jsonl` (prompt version, model, input tokens, output tokens, duration, whether it was a repair).
 
-<!-- COST -->
+One real call from my log:
+
+```json
+{"at":"2026-12-09T12:55:54.761Z","prompt_version":"task-classifier-v1","model":"openrouter/free","ok":true,"repair":false,"attempt":1,"input_tokens":685,"output_tokens":903,"duration_ms":16188,"served_by":"meta/muse-ember-1.1:free"}
+```
+
+- **This call cost $0**: it used OpenRouter's free tier (limited to 20 requests/minute and 50/day).
+- **Estimate for 10,000 requests a day:** about 685 input + 903 output tokens per request comes to roughly **6.9M input and 9.0M output tokens a day**. At an example paid price of $0.15 per million input tokens and $0.60 per million output tokens (a typical small hosted model; the real number depends on the model you pick), that's about **$1.0 + $5.4 ≈ $6.4 per day, or around $190 a month**. The free tier couldn't serve this volume at all.
+- **The biggest cost driver is output tokens.** The answer itself is about 40 tokens of JSON, but the free router picked a model that "thinks" before answering, so 903 tokens were billed and the call took 16 s.
 
 ### What I'd fix with another day
 
-<!-- FIX -->
+Pin a specific small **non-reasoning** model instead of `openrouter/free` and cap `max_tokens` at about 100. That would cut output tokens (and cost) by around 20× and latency from up to 16 s to 1–3 s, and it would make answers more consistent, because the free router can hand each request to a different model. After that, I'd grow the eval set to 25 cases and fix the "this weekend" priority rule (case #6).
 
 ### Secrets
 
@@ -304,4 +327,4 @@ DELETE FROM tasks WHERE done = 1;
 
 ## AI assistance
 
-In line with the FlyRank honest-work policy: the SQLite migration (A2) and the Postgres + Docker setup (A3), including the repositories, `db.js`, the route changes in `server.js`, the Docker files and this README, were written with help from **Claude (Anthropic)**. I reviewed the code, ran it locally, and checked every endpoint, the restart behaviour and the Docker persistence check myself.
+In line with the FlyRank honest-work policy: the SQLite migration (A2), the Postgres + Docker setup (A3) and the LLM classify endpoint (A17), including the repositories, `db.js`, the route changes in `server.js`, the Docker files, `src/llm/`, the prompt, the eval set and this README, were written with help from **Claude (Anthropic)**. I reviewed the code, ran it locally, and checked the endpoints, the restart behaviour, the Docker persistence check and the eval run myself.
