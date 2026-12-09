@@ -1,9 +1,9 @@
 import express from 'express'
 import swaggerUi from 'swagger-ui-express';
 import { readFileSync } from 'fs';
-import { getAllTasks, getTask, createTask, updateTask, deleteTask, getStats } from './db.js';
+import { getAllTasks, getTask, createTask, updateTask, deleteTask, getStats, storageName, closeStorage } from './db.js';
 
-const PORT = 8000
+const PORT = process.env.PORT || 8000
 const app = express()
 app.use(express.json())
 
@@ -15,23 +15,26 @@ const data = {
     endpoints: ["/tasks", "/stats"]
 }
 
+// ids are positive 32-bit integers; anything else (e.g. /tasks/abc) can't exist
+const isValidId = (id) => Number.isInteger(id) && id > 0 && id <= 2147483647
+
 const health = {
     "status": "ok"
 }
 
 // ENDPOINTS
-// Same URLs, request bodies and responses as A1 — only the storage changed (array -> SQLite, see db.js).
+// Same URLs, request bodies and responses as A1. Storage lives behind db.js (SQLite or Postgres).
 
 app.get('/', (req, res) => {
   res.json(data);
 });
 
 app.get('/health', (req, res) => {
-  res.json(health)
+  res.json({ ...health, storage: storageName })
 })
 
 // Optional filters: /tasks?search=milk  and  /tasks?done=true
-app.get('/tasks', (req, res) => {
+app.get('/tasks', async (req, res) => {
   const { search, done } = req.query
   const filters = { search }
   if (done !== undefined) {
@@ -40,16 +43,19 @@ app.get('/tasks', (req, res) => {
     }
     filters.done = done === 'true'
   }
-  res.json(getAllTasks(filters));
+  res.json(await getAllTasks(filters));
 })
 
-app.get('/stats', (req, res) => {
-  res.json(getStats())
+app.get('/stats', async (req, res) => {
+  res.json(await getStats())
 })
 
-app.get('/tasks/:id', (req, res) => {
-  let id = parseInt(req.params.id)
-  const task = getTask(id);
+app.get('/tasks/:id', async (req, res) => {
+  let id = Number(req.params.id)
+  if (!isValidId(id)) {
+    return res.status(404).json({ error: `Task ${req.params.id} not found` })
+  }
+  const task = await getTask(id);
 
   if (!task) {
     return res.status(404).json({error : `Task ${id} not found`})
@@ -57,20 +63,23 @@ app.get('/tasks/:id', (req, res) => {
   res.json(task);
 })
 
-app.post('/tasks', (req, res) => {
+app.post('/tasks', async (req, res) => {
   const { title } = req.body ?? {}
 
   if (!title || typeof title !== 'string' || !title.trim()) {
     return res.status(400).json({ Error: "Title is required!"})
   }
 
-  const newTask = createTask(title.trim());
+  const newTask = await createTask(title.trim());
   res.status(201).json(newTask);
 })
 
-app.put('/tasks/:id', (req,res) => {
-  let id = parseInt(req.params.id)
-  const task = getTask(id)
+app.put('/tasks/:id', async (req,res) => {
+  let id = Number(req.params.id)
+  if (!isValidId(id)) {
+    return res.status(404).json({ error: `Task ${req.params.id} not found` })
+  }
+  const task = await getTask(id)
 
   if (!task){
     return res.status(404).json({error: `Task ${id} not found.`} )
@@ -87,13 +96,16 @@ app.put('/tasks/:id', (req,res) => {
     return res.status(400).json({error: 'done must be true or false'})
   }
 
-  res.json(updateTask(id, { title: title?.trim(), done }))
+  res.json(await updateTask(id, { title: title?.trim(), done }))
 })
 
-app.delete('/tasks/:id', (req, res) => {
-  let id = parseInt(req.params.id)
+app.delete('/tasks/:id', async (req, res) => {
+  let id = Number(req.params.id)
+  if (!isValidId(id)) {
+    return res.status(404).json({ error: `Task ${req.params.id} not found` })
+  }
 
-  if (!deleteTask(id)) {
+  if (!(await deleteTask(id))) {
     return res.status(404).json({ error: `Task ${id} not found.` });
   }
   res.status(204).end();
@@ -101,4 +113,14 @@ app.delete('/tasks/:id', (req, res) => {
 
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));
 
-app.listen(PORT, () => console.log(`Listening on port ${PORT}`))
+const server = app.listen(PORT, () => console.log(`Listening on port ${PORT}`))
+
+// Shut down cleanly when Docker (SIGTERM) or Ctrl+C (SIGINT) stops the app
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, () => {
+    server.close(async () => {
+      await closeStorage()
+      process.exit(0)
+    })
+  })
+}
