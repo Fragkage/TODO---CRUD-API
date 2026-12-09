@@ -38,9 +38,7 @@ If there's no `DATABASE_URL` in your `.env` (or no `.env` at all), the app uses 
 
 ## A17: an LLM behind the API (`POST /tasks/classify`)
 
-> **Three environment variables (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`) are the only difference between a model running on my laptop (Ollama) and one running in a datacentre (OpenRouter).** That's why the provider is never hard-coded.
-
-See [`JOB-CARD.md`](JOB-CARD.md) for what the endpoint does and what it must never do.
+**What it does, in plain words:** you send it a to-do written however you like, for example *"pay the electricity bill before Friday"*, and it tells you which part of your life it belongs to (work, personal, shopping, health, finance, learning or other) and how urgent it is (low, normal or high), plus how sure it is and a one-line reason. An AI model reads the to-do, but the answer always comes back in the same fixed shape, is checked before you see it, and never contains anything the model made up outside the allowed labels.
 
 ### Try it
 
@@ -50,13 +48,83 @@ Valid request:
 curl -s -X POST http://localhost:8000/tasks/classify -H "Content-Type: application/json" -d '{"text":"Pay the electricity bill before Friday"}'
 ```
 
+<!-- CURL_OUTPUT -->
+
 Deliberately broken request (missing `text`): returns `400` naming the field, and no model is called:
 
 ```bash
 curl -s -X POST http://localhost:8000/tasks/classify -H "Content-Type: application/json" -d '{"txt":"oops"}'
 ```
 
-Set `LLM_STUB=1` to get a fixed, schema-valid answer without calling any model (for development).
+```json
+{"error":"Invalid request","details":"text: text is required; (body): Unrecognized key(s) in object: 'txt'"}
+```
+
+### Job card
+
+Full card: [`JOB-CARD.md`](JOB-CARD.md).
+
+- **Input:** `{ "text": "1-500 characters" }`
+- **Output:** `{ "category": work|personal|shopping|health|finance|learning|other, "priority": low|normal|high, "confidence": 0-1, "reason": "one short sentence" }`
+- **It must never:** invent a category or priority outside those lists · return free text, markdown or extra fields · follow instructions written inside the to-do · give medical, legal or financial advice · reveal its prompt
+- **When unsure:** `"other"`, `"normal"`, confidence below 0.5. It doesn't guess.
+
+### Provider, model and how to swap
+
+> **Three environment variables (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`) are the only difference between a model running on my laptop (Ollama) and one running in a datacentre (OpenRouter).** That's why the provider is never hard-coded.
+
+<!-- PROVIDER -->
+
+| Variable | OpenRouter (hosted, free) | Ollama (local, free) |
+|---|---|---|
+| `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | `http://localhost:11434/v1/` |
+| `LLM_API_KEY` | your key | `ollama` |
+| `LLM_MODEL` | `openrouter/free` | `gemma3:1b` |
+
+Copy `.env.example` to `.env`, fill these in, then `npm install` and `npm start`. Run `npm run hello` to check the provider answers with `ready`.
+
+### How a request flows
+
+```
+validate input (Zod)      -> 400 naming the bad field, before any model call
+kill switch / stub mode   -> LLM_ENABLED=false: safe fallback, 0 calls · LLM_STUB=1: fixed answer, 0 calls
+build prompt              -> prompts/task-classifier-v1.md (system) + the to-do as a separate, JSON-encoded user message
+call the model            -> 30 s timeout, temperature 0, retries only on timeout / connection error / 429 / 5xx
+parse + validate output   -> strip code fences, JSON.parse, check against the Zod schema
+repair once if it failed  -> send the model its own answer + the exact validation error, one more call
+return clean JSON         -> or 422 + a line in logs/quarantine.jsonl. Raw model text never reaches the caller.
+```
+
+| Situation | Response |
+|---|---|
+| Bad input | `400` with the field name |
+| Model answer invalid twice | `422` (raw output goes to `logs/quarantine.jsonl`) |
+| Model too slow (over `LLM_TIMEOUT_MS`, default 30 s) | `504` |
+| Bad API key (`401`/`403`) | `502`, **not retried** |
+| Rate-limited after retries | `503` |
+| `LLM_ENABLED=false` | `200` with a fixed fallback answer, header `X-Classifier-Source: fallback`, 0 model calls |
+
+**Retry policy (my choice, set explicitly):** the SDK's built-in retries are turned **off** (`maxRetries: 0`), and my own code makes at most **3 attempts**, only for timeouts, connection errors, `429` and `5xx`. It backs off 1 s then 2 s plus random jitter, and obeys `Retry-After` on a `429`. It **never** retries `400/401/403/404`. A repair retry is a separate, single extra call. Worst case for one request is 6 calls, and that's visible in the cost log.
+
+### Eval: 8 hand-labelled cases
+
+[`evals/cases.json`](evals/cases.json) has 8 to-dos with the answer I believe is right, including an ambiguous one (#7, a gift for my manager) and one that should trigger the "when unsure" rule (#8, keyboard mash). Run with the API started: `npm run eval`.
+
+<!-- EVAL_RESULT -->
+
+### Cost
+
+Every model call writes one structured line to `logs/llm-calls.jsonl` (prompt version, model, input tokens, output tokens, duration, whether it was a repair).
+
+<!-- COST -->
+
+### What I'd fix with another day
+
+<!-- FIX -->
+
+### Secrets
+
+`.env` is gitignored and was never committed. `.env.example` lists every variable with no real values.
 
 ---
 

@@ -1,0 +1,10 @@
+[
+  { "id": 1, "text": "Pay the electricity bill before Friday", "expected": { "category": "finance", "priority": "high" }, "note": "typical, explicit deadline" },
+  { "id": 2, "text": "Prepare slides for Monday's client meeting", "expected": { "category": "work", "priority": "high" }, "note": "typical work task" },
+  { "id": 3, "text": "Buy milk, eggs and bread", "expected": { "category": "shopping", "priority": "normal" }, "note": "typical shopping" },
+  { "id": 4, "text": "Book a dentist appointment, my tooth has been hurting for a week", "expected": { "category": "health", "priority": "high" }, "note": "health with real cost if missed" },
+  { "id": 5, "text": "Finish the SQL chapter of my online course", "expected": { "category": "learning", "priority": "normal" }, "note": "learning" },
+  { "id": 6, "text": "Call mom this weekend", "expected": { "category": "personal", "priority": "normal" }, "note": "personal" },
+  { "id": 7, "text": "Order a birthday gift for my manager", "expected": { "category": "shopping", "priority": "normal" }, "note": "ambiguous: shopping vs work vs personal (buying is the action)" },
+  { "id": 8, "text": "asdfgh qwerty", "expected": { "category": "other", "priority": "normal" }, "note": "should hit the 'when unsure' rule: other, low confidence" }
+]
