@@ -1,0 +1,4 @@
+node_modules/
+# cached HTML is for development only, never committed
+cache/
+*.log
