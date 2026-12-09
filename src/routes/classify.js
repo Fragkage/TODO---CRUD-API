@@ -1,8 +1,7 @@
 // POST /tasks/classify: free-text to-do in, { category, priority, confidence, reason } out.
 import { Router } from 'express';
 import { ClassifyInput, ClassifyOutput, describeIssues } from '../llm/schema.js';
-import { buildMessages } from '../llm/prompt.js';
-import { complete } from '../llm/client.js';
+import { classifyTask, ModelOutputError } from '../llm/classify.js';
 
 export const classifyRouter = Router();
 
@@ -27,8 +26,18 @@ classifyRouter.post('/tasks/classify', async (req, res) => {
     return res.json(STUB_ANSWER);
   }
 
-  // Stage 2: call the model with the versioned prompt and (for now) return what it said.
-  const raw = await complete(buildMessages(input.data.text));
-  res.set('X-Classifier-Source', 'model');
-  return res.json({ raw });
+  try {
+    const answer = await classifyTask(input.data.text);
+    res.set('X-Classifier-Source', 'model');
+    return res.json(answer); // always the schema-shaped object, never raw model text
+  } catch (err) {
+    if (err instanceof ModelOutputError) {
+      return res.status(422).json({
+        error: 'The model could not produce a valid classification (after one repair attempt).',
+        details: err.message,
+      });
+    }
+    console.error('classify failed:', err.message);
+    return res.status(502).json({ error: 'The AI provider request failed.' });
+  }
 });
