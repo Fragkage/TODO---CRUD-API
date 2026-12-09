@@ -1,3 +1,4 @@
+import 'dotenv/config' // load .env before any module reads process.env
 import express from 'express'
 import swaggerUi from 'swagger-ui-express';
 import { readFileSync } from 'fs';
