@@ -4,6 +4,7 @@ A CRUD API for managing a to-do list, built with **Node.js**, **Express**, **SQL
 
 - **A1 (Week 2):** CRUD endpoints with an in-memory array.
 - **A2 (Week 3):** the in-memory array is replaced by a real **SQLite** database. The endpoints, request bodies and responses are exactly the same as in A1. Only the storage layer changed, and tasks now survive a server restart.
+- **A9 (Week 5): the polite scraper** is in [`scraper/`](scraper/README.md). It's a separate project with its own README.
 - **A3 (Week 3):** the API and **PostgreSQL** run together in **Docker**. One command, `docker compose up`, starts the whole stack. A Postgres repository replaced the SQLite one without changing the routes.
 
 ---
