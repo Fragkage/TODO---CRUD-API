@@ -9,7 +9,7 @@
   "scripts": {
     "scrape": "node src/index.js",
     "scrape:broken": "node src/index.js --with-broken-url",
-    "test": "node --test test/"
+    "test": "node --test"
   },
   "dependencies": {
     "cheerio": "^1.1.2",
