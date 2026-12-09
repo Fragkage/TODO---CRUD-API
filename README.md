@@ -1,6 +1,6 @@
 # Task API
 
-A CRUD API for managing a to-do list, built with **Node.js**, **Express** and **SQLite** as part of the FlyRank Internship, Backend AI Engineering track.
+A CRUD API for managing a to-do list, built with **Node.js**, **Express**, **SQLite** (A2) and **PostgreSQL in Docker** (A3) as part of the FlyRank Internship, Backend AI Engineering track.
 
 - **A1 (Week 2):** CRUD endpoints with an in-memory array.
 - **A2 (Week 3):** the in-memory array is replaced by a real **SQLite** database. The endpoints, request bodies and responses are exactly the same as in A1. Only the storage layer changed, and tasks now survive a server restart.
@@ -83,7 +83,10 @@ Inside Docker Compose, `DATABASE_URL` is built from the same variables but point
    docker compose exec db psql -U taskapi -d tasks -c "SELECT * FROM tasks;"
    ```
 
+<!-- TODO before submitting: run the steps above, save a screenshot of GET /tasks (or the psql output)
+     after `docker compose down` + `up` as docs/persistence-check.png, then uncomment the line below.
 ![Tasks still present after docker compose down / up](docs/persistence-check.png)
+-->
 
 ---
 
@@ -113,7 +116,7 @@ In **`tasks.db` in the project root** (next to `server.js`). It's created automa
 
 Because all SQL lives in the repositories, the routes don't know or care where the data is stored.
 
-### Table schema
+### Table schema (SQLite, A2; the Postgres version is in `sql/init.sql`)
 
 ```sql
 CREATE TABLE IF NOT EXISTS tasks (
@@ -142,7 +145,7 @@ SQLite has no real boolean type, so `done` is stored as `0`/`1` and converted ba
 
 ### Optional extras implemented
 
-- **Search:** `GET /tasks?search=milk` uses SQL `LIKE`
+- **Search:** `GET /tasks?search=milk` uses SQL `LIKE` (SQLite) / `ILIKE` (Postgres)
 - **Filter:** `GET /tasks?done=true` uses a SQL `WHERE` clause
 - **Stats:** `GET /stats` is counted in SQL with `COUNT()` / `SUM()`, not in JavaScript
 
