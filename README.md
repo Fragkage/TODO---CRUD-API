@@ -36,6 +36,14 @@ If there's no `DATABASE_URL` in your `.env` (or no `.env` at all), the app uses 
 
 ---
 
+## A17: an LLM behind the API (`POST /tasks/classify`)
+
+> **Three environment variables (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`) are the only difference between a model running on my laptop (Ollama) and one running in a datacentre (OpenRouter).** That's why the provider is never hard-coded.
+
+See [`JOB-CARD.md`](JOB-CARD.md) for what the endpoint does and what it must never do.
+
+---
+
 ## A3: Containerized stack with Postgres
 
 ### What's in the stack

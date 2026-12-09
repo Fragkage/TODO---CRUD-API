@@ -5,3 +5,6 @@ node_modules/
 # SQLite database is created automatically on first run
 tasks.db
 tasks.db-*
+
+# A17: LLM call logs and quarantined model output (may contain request text)
+logs/
